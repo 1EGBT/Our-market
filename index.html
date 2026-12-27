@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>سوقنا</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial}
+html{background:#131921}
+body{background:#eaeded;min-height:100vh;display:flex;flex-direction:column}
+header{background:#131921;color:#fff;padding:8px;display:flex;gap:6px;align-items:center;position:sticky;top:0;z-index:10}
+header h1{font-size:18px;color:#ff9900}
+header input{flex:1;padding:7px;border-radius:5px;border:0;font-size:12px}
+header button{background:#febd69;border:0;padding:7px 8px;border-radius:5px;font-weight:bold;font-size:11px;cursor:pointer}
+#main{flex:1;background:#eaeded}
+.section-title{background:#fff;margin:8px 8px 0;padding:10px;font-weight:bold;font-size:14px;border-radius:8px 8px 0 0;border-bottom:2px solid #ff9900}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;padding:8px;background:#fff;margin:0 8px 8px;border-radius:0 0 8px 8px}
+.card{background:#f7f7f7;padding:6px;border-radius:8px;text-align:center;border:1px solid #eee}
+.card img{width:100%;height:110px;object-fit:cover;border-radius:6px;background:#ddd}
+.card h3{font-size:12px;margin:5px 0;height:28px;overflow:hidden}
+.card .price{color:#b12704;font-weight:bold;font-size:14px}
+.card a{display:block;background:#ff9900;color:#000;padding:7px;border-radius:20px;text-decoration:none;margin-top:5px;font-weight:bold;font-size:12px}
+#adminPage{display:none;padding:12px;background:#fff;min-height:100vh;flex:1}
+#adminPage input{width:100%;padding:11px;margin:6px 0;border:1px solid #ddd;border-radius:6px;font-size:14px}
+#adminPage button{width:100%;padding:12px;background:#131921;color:#fff;border:0;border-radius:6px;font-weight:bold}
+.del{background:red!important;margin-top:5px}
+footer{background:#131921;color:#fff;text-align:center;padding:14px;font-size:12px;margin-top:auto}
+</style>
+</head>
+<body>
+<header>
+<h1 onclick="showHome()">سوقنا</h1>
+<input id="search" placeholder="دور على اي منتج..." oninput="render()">
+<button onclick="adminLogin()">ادمن</button>
+</header>
+<div id="main"><div id="sections"><p style="padding:20px;text-align:center">جاري تحميل المنتجات...</p></div></div>
+<div id="adminPage">
+<h2>لوحة الادمن</h2>
+<p style="font-size:12px;color:green">✅ متصل بقاعدة البيانات - souqna-shop</p>
+<input id="pName" placeholder="اسم المنتج">
+<input id="pPrice" placeholder="السعر">
+<input id="pImg" placeholder="لينك صورة المنتج">
+<input id="pLink" placeholder="لينك الافلييت بتاعك">
+<input id="pCat" placeholder="القسم - اكتب اي حاجة">
+<button id="addBtn">اضافة منتج +</button>
+<button onclick="showHome()" style="background:#888;margin-top:6px">رجوع للموقع</button>
+<div id="adminList" style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px"></div>
+</div>
+<footer>© سوقنا - كل المنتجات بأرخص سعر</footer>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDCeeNvCOZ24CNOomJASFm12seTqidGcpk",
+  authDomain: "souqna-shop.firebaseapp.com",
+  projectId: "souqna-shop",
+  storageBucket: "souqna-shop.firebasestorage.app",
+  messagingSenderId: "934512474266",
+  appId: "1:934512474266:web:cf2232248e1c5f4b134723",
+  measurementId: "G-TF2EC3FBHJ"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const colRef = collection(db, "products");
+let products = [];
+
+onSnapshot(query(colRef, orderBy("createdAt","desc")), (snap)=>{
+  products = snap.docs.map(d=>({id:d.id, ...d.data()}));
+  if(products.length===0){
+    // اول مرة بس - نضيف منتجات تجريبية
+    addDoc(colRef,{name:'ايفون 15 برو ماكس',price:'52000',img:'https://picsum.photos/400/300?random=1',link:'https://www.noon.com',cat:'موبايلات',createdAt:Date.now()});
+    addDoc(colRef,{name:'تيشيرت اوفر سايز',price:'450',img:'https://picsum.photos/400/300?random=5',link:'https://www.shein.com',cat:'هدوم',createdAt:Date.now()});
+  }
+  render(); renderAdmin();
+});
+
+function cardHtml(p){return `<div class="card"><img src="${p.img}" onerror="this.src='https://via.placeholder.com/400x300?text=سوقنا'"><h3>${p.name}</h3><div class="price">${p.price} جنيه</div><a href="${p.link}" target="_blank">اشتري دلوقتي</a></div>`}
+
+window.render = function(){
+  let q=document.getElementById('search').value.toLowerCase();
+  let f=products.filter(p=>p.name.toLowerCase().includes(q)||p.cat.toLowerCase().includes(q));
+  let cats=[...new Set(f.map(p=>p.cat))];
+  let h='';cats.forEach(c=>{let items=f.filter(p=>p.cat==c);h+=`<div class="section-title">${c}</div><div class="grid">${items.map(cardHtml).join('')}</div>`});
+  document.getElementById('sections').innerHTML=h||'<p style="padding:20px;background:#fff;margin:8px;text-align:center">مفيش منتجات لسه - ضيف من الادمن</p>';
+}
+window.showHome=function(){document.getElementById('adminPage').style.display='none';document.getElementById('main').style.display='block';render();}
+window.adminLogin=function(){let pass=prompt('باسورد الادمن:');if(pass==='mohamedalbdoy'){document.getElementById('main').style.display='none';document.getElementById('adminPage').style.display='block';renderAdmin();}else if(pass!==null){alert('الباسورد غلط!');}}
+document.getElementById('addBtn').onclick=async()=>{
+  let n=document.getElementById('pName').value.trim(),pr=document.getElementById('pPrice').value.trim(),im=document.getElementById('pImg').value.trim(),li=document.getElementById('pLink').value.trim(),c=document.getElementById('pCat').value.trim();
+  if(!n||!pr||!li||!c){alert('اكتب الاسم والسعر واللينك والقسم');return;}
+  await addDoc(colRef,{name:n,price:pr,img:im||'https://via.placeholder.com/400x300?text=سوقنا',link:li,cat:c,createdAt:Date.now()});
+  document.getElementById('pName').value='';document.getElementById('pPrice').value='';document.getElementById('pImg').value='';document.getElementById('pLink').value='';document.getElementById('pCat').value='';
+  alert('اتضاف ✅ وهيظهر لكل الناس');
+}
+window.renderAdmin=function(){document.getElementById('adminList').innerHTML=products.map(p=>`<div class="card"><b style="font-size:12px">${p.name}</b><p style="font-size:11px;color:#888">${p.cat}</p><p>${p.price} جنيه</p><button class="del" onclick="delP('${p.id}')">حذف</button></div>`).join('');}
+window.delP=async(id)=>{if(confirm('تحذف المنتج ده؟')){await deleteDoc(doc(db,"products",id));}}
+</script>
+</body>
+</html>
